@@ -496,6 +496,7 @@ version = "0.0.1"
 dependencies = [
  "clap",
  "dirs",
+ "libc",
  "rust-ini",
  "serde",
  "serde_json",

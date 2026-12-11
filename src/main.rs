@@ -17,6 +17,7 @@ mod error;
 mod launch;
 mod platform;
 mod profiles;
+mod running;
 mod url;
 
 const ZEN_CMD: &str = "ZEN_CMD";

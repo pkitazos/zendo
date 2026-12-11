@@ -6,6 +6,7 @@ use serde::{Serialize, Serializer};
 
 use crate::error::Result;
 use crate::profiles::{self, Profile};
+use crate::running;
 
 #[derive(Debug, Clone)]
 struct Row {
@@ -29,7 +30,7 @@ impl Serialize for Row {
 
 pub fn run(profiles_dir: &Path, json: bool) -> Result<()> {
     let (ps, default_idx) = profiles::load(profiles_dir)?;
-    let rs = to_rows(ps, default_idx);
+    let rs = to_rows(ps, default_idx)?;
 
     let out = match (json, std::io::stdout().is_terminal()) {
         (true, _) => serde_json::to_string_pretty(&rs)?,
@@ -37,18 +38,19 @@ pub fn run(profiles_dir: &Path, json: bool) -> Result<()> {
         (false, false) => format_plain(&rs),
     };
 
-    println!("{out}");
-    Ok(())
+    Ok(println!("{out}"))
 }
 
-fn to_rows(ps: Vec<Profile>, default_idx: Option<usize>) -> Vec<Row> {
+fn to_rows(ps: Vec<Profile>, default_idx: Option<usize>) -> Result<Vec<Row>> {
     ps.into_iter()
         .enumerate()
-        .map(|(i, p)| Row {
-            name: p.name,
-            path: p.path,
-            default: Some(i) == default_idx,
-            running: None,
+        .map(|(i, p)| {
+            Ok(Row {
+                default: Some(i) == default_idx,
+                running: running::pid(&p.path)?,
+                name: p.name,
+                path: p.path,
+            })
         })
         .collect()
 }
