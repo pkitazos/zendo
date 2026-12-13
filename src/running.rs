@@ -89,8 +89,8 @@ mod tests {
             .unwrap();
 
         // read stdout until the helper prints "LOCK"
-        let stdout = BufReader::new(child.stdout.take().unwrap());
-        let got_lock = stdout
+        let mut stdout = BufReader::new(child.stdout.take().unwrap());
+        let got_lock = (&mut stdout)
             .lines()
             .map_while(std::result::Result::ok)
             .any(|line| line == "LOCK");
@@ -98,9 +98,11 @@ mod tests {
 
         assert_eq!(pid(dir.path()).unwrap(), Some(child.id()));
 
-        // close the child process stdin so the helper can exit and releases the lock
+        // close the child process stdin so the helper can exit and release the lock
         drop(child.stdin.take());
-        child.wait().unwrap();
+        let status = child.wait().unwrap();
+        assert!(status.success(), "helper exited with {status}");
+        drop(stdout);
 
         assert_eq!(pid(dir.path()).unwrap(), None);
     }
