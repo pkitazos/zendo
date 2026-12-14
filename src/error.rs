@@ -1,4 +1,4 @@
-use crate::NAME;
+use crate::{NAME, launch};
 use std::{ffi::OsString, io, path::PathBuf};
 
 #[derive(Debug, thiserror::Error)]
@@ -32,8 +32,11 @@ pub enum Error {
     #[error("malformed profiles.ini: {0}")]
     MalformedIni(String),
 
-    #[error("profile '{0}' is running but focus or URL handover failed")]
-    HandoverFailed(String),
+    #[error("profile '{profile}' is running but focus or URL handover failed: {reason}")]
+    HandoverFailed {
+        profile: String,
+        reason: launch::Failure,
+    },
 
     #[error("failed to launch Zen: {0}")]
     LaunchFailed(String),
@@ -64,7 +67,7 @@ impl Error {
 
             Error::CommandNotFound(_) | Error::NoInstallFound | Error::IniNotFound(_) => 3,
 
-            Error::HandoverFailed(_) => 4,
+            Error::HandoverFailed { .. } => 4,
         }
     }
 }

@@ -1,15 +1,16 @@
 use crate::{
     error::{Error, Result},
     launch::ZenCmd,
-    profiles::find,
     url::Url,
 };
 
 use clap::{Parser, Subcommand};
 use std::{
     io,
+    os::unix::process::CommandExt,
     path::PathBuf,
     process::{ExitCode, Stdio},
+    time::Duration,
 };
 
 mod cmd;
@@ -111,6 +112,8 @@ fn get_profiles_dir() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+const TIMEOUT: Duration = Duration::from_secs(5);
+
 fn run() -> Result<()> {
     let args = Args::parse();
 
@@ -125,7 +128,7 @@ fn run() -> Result<()> {
             let (mut ps, idx) = profiles::load(&z.profiles_dir)?;
 
             let p = match (&args.profile, idx) {
-                (Some(name), _) => find(name, ps)?,
+                (Some(name), _) => profiles::find(name, ps)?,
                 (None, Some(i)) => ps.swap_remove(i),
                 (None, None) => return Err(Error::NoProfile),
             };
@@ -138,23 +141,45 @@ fn run() -> Result<()> {
                     .map(|s| format!("{s:?}"))
                     .collect::<Vec<_>>()
                     .join(" ");
-                eprintln!("{line}");
-            } else {
-                if let Err(e) = cmd.stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
-                    return Err(match e.kind() {
-                        io::ErrorKind::NotFound => Error::CommandNotFound(z.cmd.program),
-                        _ => Error::LaunchFailed(e.to_string()),
-                    });
-                }
 
-                if args.verbose {
-                    match args.url.as_slice() {
-                        [] => eprintln!("Opening {}", p.name),
-                        [url] => eprintln!("Opening {url} in {}", p.name),
-                        urls => eprintln!("Opening {} URLs in {}", urls.len(), p.name),
+                eprintln!("{line}");
+                return Ok(());
+            }
+
+            let cmd = cmd
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .process_group(0);
+
+            let handle_err = |e: std::io::Error| match e.kind() {
+                io::ErrorKind::NotFound => Error::CommandNotFound(z.cmd.program),
+                _ => Error::LaunchFailed(e.to_string()),
+            };
+
+            match running::pid(&p.path)? {
+                None => {
+                    if let Err(e) = cmd.stderr(Stdio::null()).spawn() {
+                        return Err(handle_err(e));
                     }
                 }
+                Some(_) => {
+                    let outcome = launch::handover(cmd, TIMEOUT).map_err(handle_err)?;
+
+                    outcome.map_err(|reason| Error::HandoverFailed {
+                        profile: p.name.clone(),
+                        reason,
+                    })?;
+                }
+            };
+
+            if args.verbose {
+                match args.url.as_slice() {
+                    [] => eprintln!("Opening {}", p.name),
+                    [url] => eprintln!("Opening {url} in {}", p.name),
+                    urls => eprintln!("Opening {} URLs in {}", urls.len(), p.name),
+                }
             }
+
             Ok(())
         }
     }

@@ -38,7 +38,8 @@ pub fn run(profiles_dir: &Path, json: bool) -> Result<()> {
         (false, false) => format_plain(&rs),
     };
 
-    Ok(println!("{out}"))
+    println!("{out}");
+    Ok(())
 }
 
 fn to_rows(ps: Vec<Profile>, default_idx: Option<usize>) -> Result<Vec<Row>> {
