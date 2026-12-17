@@ -169,7 +169,6 @@ fn run() -> Result<()> {
                 #[cfg(target_os = "macos")]
                 (Some(pid), true) => {
                     /* running, no URLs: focus */
-                    let pid = pid as libc::pid_t;
                     if !focus::activate(pid) {
                         return Err(Error::FocusFailed {
                             profile: p.name.clone(),

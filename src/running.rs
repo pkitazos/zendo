@@ -6,7 +6,7 @@ use std::{fs, io, os::fd::AsRawFd, path::Path};
 // - ask the kernel *if* a whole-file write lock (`F_WRLCK`, `SEEK_SET`, `0`, `0`) would be blocked (`F_GETLK`)
 // - check if `l_type` has changed to `F_UNLCK` which we treat as the profile not running
 // - otherwise we return the lock holder's `l_pid` which is the running main process for that profile
-pub fn pid(profile_dir: &Path) -> Result<Option<u32>> {
+pub fn pid(profile_dir: &Path) -> Result<Option<libc::pid_t>> {
     let path = profile_dir.join(".parentlock");
 
     let fd = match fs::OpenOptions::new().read(true).write(true).open(path) {
@@ -38,7 +38,7 @@ pub fn pid(profile_dir: &Path) -> Result<Option<u32>> {
     let maybe_pid = if flok.l_type == libc::F_UNLCK as libc::c_short {
         None
     } else {
-        Some(flok.l_pid as u32)
+        Some(flok.l_pid)
     };
 
     Ok(maybe_pid)
@@ -96,7 +96,7 @@ mod tests {
             .any(|line| line == "LOCK");
         assert!(got_lock, "helper exited before acquiring lock");
 
-        assert_eq!(pid(dir.path()).unwrap(), Some(child.id()));
+        assert_eq!(pid(dir.path()).unwrap(), Some(child.id() as libc::pid_t));
 
         // close the child process stdin so the helper can exit and release the lock
         drop(child.stdin.take());

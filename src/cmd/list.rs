@@ -13,7 +13,7 @@ struct Row {
     name: String,
     path: PathBuf,
     default: bool,
-    running: Option<u32>,
+    running: Option<libc::pid_t>,
 }
 
 impl Serialize for Row {
@@ -89,7 +89,7 @@ fn format_table(rs: &[Row]) -> String {
 mod tests {
     use super::*;
 
-    fn row(name: &str, default: bool, running: Option<u32>) -> Row {
+    fn row(name: &str, default: bool, running: Option<libc::pid_t>) -> Row {
         Row {
             name: name.to_string(),
             path: PathBuf::from(format!("/zen/Profiles/{name}")),
