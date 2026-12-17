@@ -26,13 +26,17 @@ pub enum Error {
     #[error("no Zen install found. Set ZEN_CMD and ZEN_PROFILES_DIR to point {NAME} at one")]
     NoInstallFound,
 
+    #[cfg(target_os = "macos")]
+    #[error("profile '{profile}' is running (pid {pid}) but could not be focused")]
+    FocusFailed { profile: String, pid: libc::pid_t },
+
     #[error("profiles.ini not found at {0}")]
     IniNotFound(PathBuf),
 
     #[error("malformed profiles.ini: {0}")]
     MalformedIni(String),
 
-    #[error("profile '{profile}' is running but focus or URL handover failed: {reason}")]
+    #[error("profile '{profile}' is running but URL handover failed: {reason}")]
     HandoverFailed {
         profile: String,
         reason: launch::Failure,
@@ -68,6 +72,9 @@ impl Error {
             Error::CommandNotFound(_) | Error::NoInstallFound | Error::IniNotFound(_) => 3,
 
             Error::HandoverFailed { .. } => 4,
+
+            #[cfg(target_os = "macos")]
+            Error::FocusFailed { .. } => 4,
         }
     }
 }

@@ -15,6 +15,8 @@ use std::{
 
 mod cmd;
 mod error;
+#[cfg(target_os = "macos")]
+mod focus;
 mod launch;
 mod platform;
 mod profiles;
@@ -156,13 +158,28 @@ fn run() -> Result<()> {
                 _ => Error::LaunchFailed(e.to_string()),
             };
 
-            match running::pid(&p.path)? {
-                None => {
+            match (running::pid(&p.path)?, args.url.is_empty()) {
+                (None, _) => {
+                    /* not running: detached spawn */
                     if let Err(e) = cmd.stderr(Stdio::null()).spawn() {
                         return Err(handle_err(e));
                     }
                 }
-                Some(_) => {
+
+                #[cfg(target_os = "macos")]
+                (Some(pid), true) => {
+                    /* running, no URLs: focus */
+                    let pid = pid as libc::pid_t;
+                    if !focus::activate(pid) {
+                        return Err(Error::FocusFailed {
+                            profile: p.name.clone(),
+                            pid,
+                        });
+                    }
+                }
+
+                (Some(_), _) => {
+                    /* running: waited handover */
                     let outcome = launch::handover(cmd, TIMEOUT).map_err(handle_err)?;
 
                     outcome.map_err(|reason| Error::HandoverFailed {
@@ -170,7 +187,7 @@ fn run() -> Result<()> {
                         reason,
                     })?;
                 }
-            };
+            }
 
             if args.verbose {
                 match args.url.as_slice() {
