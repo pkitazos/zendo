@@ -1,4 +1,3 @@
-use std::fmt::Display;
 use std::io::{self, Read};
 use std::process::{ExitStatus, Stdio};
 use std::time::{Duration, Instant};
@@ -54,7 +53,7 @@ pub enum Failure {
     },
 }
 
-impl Display for Failure {
+impl std::fmt::Display for Failure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Failure::TimedOut(t) => write!(f, "timed out after {}s", t.as_secs()),
