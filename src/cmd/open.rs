@@ -109,6 +109,10 @@ impl Action {
 fn resolve_profile(z: &Install, name: Option<&str>) -> Result<Profile> {
     let (mut ps, idx) = profiles::load(&z.profiles_dir)?;
 
+    if ps.is_empty() {
+        return Err(Error::EmptyIni(z.profiles_dir.join("profiles.ini")));
+    }
+
     match (name, idx) {
         (Some(name), _) => profiles::find(name, ps),
         (None, Some(i)) => Ok(ps.swap_remove(i)),

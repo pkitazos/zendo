@@ -52,13 +52,15 @@ fn get_os_specific_install() -> Result<Install> {
     ]
     .into_iter()
     .find(|p| p.is_dir()) else {
-        return Err(Error::NoInstallFound); // ! not installed natively
+        return Err(Error::NoInstallFound);
     };
 
     let profiles_dir = dirs::data_dir().ok_or(Error::NoDataDir)?.join("zen");
 
     if !profiles_dir.join("profiles.ini").is_file() {
-        return Err(Error::NoInstallFound);
+        return Err(Error::NeverRun {
+            found: bin_path.display().to_string(),
+        });
     }
 
     let cmd = ZenCmd {
@@ -73,22 +75,29 @@ fn get_os_specific_install() -> Result<Install> {
 fn get_os_specific_install() -> Result<Install> {
     let home = dirs::home_dir().ok_or(Error::NoDataDir)?;
 
-    native_check(&home)
-        .or_else(|| flatpak_check(&home))
-        .ok_or(Error::NoInstallFound)
+    native_check(&home).or_else(|native| {
+        flatpak_check(&home).map_err(|flatpak| match native {
+            Error::NoInstallFound => flatpak,
+            _ => native,
+        })
+    })
 }
 
 #[cfg(target_os = "linux")]
-fn native_check(home: &Path) -> Option<Install> {
+fn native_check(home: &Path) -> Result<Install> {
     let cmd_program_str = ["zen", "zen-browser", "zen-bin"]
         .into_iter()
-        .find(|s| which::which(s).is_ok())?; // ! not installed natively
+        .find(|s| which::which(s).is_ok())
+        .ok_or(Error::NoInstallFound)?;
 
     let profiles_dir = [home.join(".zen"), home.join(".config/zen")]
         .into_iter()
-        .find(|p| p.join("profiles.ini").is_file())?; // ! binary exists, but profiles.ini is missing
+        .find(|p| p.join("profiles.ini").is_file())
+        .ok_or_else(|| Error::NeverRun {
+            found: cmd_program_str.into(),
+        })?;
 
-    Some(Install {
+    Ok(Install {
         cmd: ZenCmd {
             program: cmd_program_str.into(),
             args: Vec::new(),
@@ -98,7 +107,7 @@ fn native_check(home: &Path) -> Option<Install> {
 }
 
 #[cfg(target_os = "linux")]
-fn flatpak_check(home: &Path) -> Option<Install> {
+fn flatpak_check(home: &Path) -> Result<Install> {
     let installed = Command::new("flatpak")
         .args(["info", "app.zen_browser.zen"])
         .stdout(Stdio::null())
@@ -107,15 +116,17 @@ fn flatpak_check(home: &Path) -> Option<Install> {
         .is_ok_and(|s| s.success());
 
     if !installed {
-        return None; // ! Zen flatpak not installed
+        return Err(Error::NoInstallFound);
     }
 
     let profiles_dir = home.join(".var/app/app.zen_browser.zen/.zen");
     if !profiles_dir.join("profiles.ini").is_file() {
-        return None; // ! flatpak Zen exists, but profiles.ini is missing
+        return Err(Error::NeverRun {
+            found: "flatpak app.zen_browser.zen".into(),
+        });
     }
 
-    Some(Install {
+    Ok(Install {
         cmd: ZenCmd {
             program: "flatpak".into(),
             args: Vec::from(["run".into(), "app.zen_browser.zen".into()]),

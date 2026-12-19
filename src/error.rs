@@ -3,6 +3,9 @@ use std::{ffi::OsString, io, path::PathBuf};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("no profiles listed in {0}")]
+    EmptyIni(PathBuf),
+
     #[error("unknown profile '{name}'. Available: {}", available.join(", "))]
     UnknownProfile {
         name: String,
@@ -33,10 +36,15 @@ pub enum Error {
     #[error("profiles.ini not found at {0}")]
     IniNotFound(PathBuf),
 
+    #[error(
+        "found Zen ({found}) but no profiles.ini. Run Zen once to create it, or set ZEN_CMD and ZEN_PROFILES_DIR"
+    )]
+    NeverRun { found: String },
+
     #[error("malformed profiles.ini: {0}")]
     MalformedIni(String),
 
-    #[error("profile '{profile}' is running but URL handover failed: {reason}")]
+    #[error("profile '{profile}' is running but handover failed: {reason}")]
     HandoverFailed {
         profile: String,
         reason: launch::Failure,
@@ -48,8 +56,8 @@ pub enum Error {
     #[error("could not determine the user data directory")]
     NoDataDir,
 
-    #[error(transparent)]
-    Io(#[from] io::Error),
+    #[error("{}: {source}", path.display())]
+    Io { path: PathBuf, source: io::Error },
 
     #[error(transparent)]
     Json(#[from] serde_json::Error),
@@ -59,17 +67,21 @@ impl Error {
     pub fn exit_code(&self) -> u8 {
         match self {
             Error::MalformedIni(_)
-            | Error::Io(_)
+            | Error::Io { .. }
             | Error::Json(_)
             | Error::NoDataDir
             | Error::LaunchFailed(_) => 1,
 
             Error::UnknownProfile { .. }
+            | Error::EmptyIni(_)
             | Error::NoProfile
             | Error::InvalidZenCmd(_)
             | Error::PartialOverride { .. } => 2,
 
-            Error::CommandNotFound(_) | Error::NoInstallFound | Error::IniNotFound(_) => 3,
+            Error::CommandNotFound(_)
+            | Error::NoInstallFound
+            | Error::IniNotFound(_)
+            | Error::NeverRun { .. } => 3,
 
             Error::HandoverFailed { .. } => 4,
 

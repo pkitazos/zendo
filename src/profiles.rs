@@ -24,10 +24,10 @@ pub fn find(name: &str, mut profiles: Vec<Profile>) -> Result<Profile> {
 }
 
 pub fn load(zen_dir: &Path) -> Result<(Vec<Profile>, Option<usize>)> {
-    let ini_path = zen_dir.join("profiles.ini");
-    let text = std::fs::read_to_string(&ini_path).map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => Error::IniNotFound(ini_path.clone()),
-        _ => Error::Io(e),
+    let path = zen_dir.join("profiles.ini");
+    let text = std::fs::read_to_string(&path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => Error::IniNotFound(path),
+        _ => Error::Io { path, source: e },
     })?;
     parse(&text, zen_dir)
 }

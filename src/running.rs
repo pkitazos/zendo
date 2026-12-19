@@ -9,10 +9,10 @@ use std::{fs, io, os::fd::AsRawFd, path::Path};
 pub fn pid(profile_dir: &Path) -> Result<Option<libc::pid_t>> {
     let path = profile_dir.join(".parentlock");
 
-    let fd = match fs::OpenOptions::new().read(true).write(true).open(path) {
+    let fd = match fs::OpenOptions::new().read(true).write(true).open(&path) {
         Ok(fd) => fd,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(Error::Io(e)),
+        Err(e) => return Err(Error::Io { path, source: e }),
     };
 
     let mut flok = libc::flock {
@@ -32,7 +32,10 @@ pub fn pid(profile_dir: &Path) -> Result<Option<libc::pid_t>> {
     let ret = unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GETLK, &mut flok) };
 
     if ret == -1 {
-        return Err(Error::Io(io::Error::last_os_error()));
+        return Err(Error::Io {
+            path,
+            source: io::Error::last_os_error(),
+        });
     }
 
     let maybe_pid = if flok.l_type == libc::F_UNLCK as libc::c_short {

@@ -18,12 +18,14 @@ impl TryFrom<&str> for ZenCmd {
 
     fn try_from(s: &str) -> Result<Self, Self::Error> {
         match shlex::split(s).as_deref() {
-            None => Err(Error::InvalidZenCmd(format!("invalid string: {s:?}"))),
             Some([]) => Err(Error::InvalidZenCmd("empty command".into())),
             Some([program, args @ ..]) => Ok(ZenCmd {
                 program: program.into(),
                 args: args.iter().map(Into::into).collect(),
             }),
+            None => Err(Error::InvalidZenCmd(format!(
+                "unclosed quote or trailing backslash in: {s}"
+            ))),
         }
     }
 }
