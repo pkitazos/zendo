@@ -5,13 +5,7 @@ use crate::{
 };
 
 use clap::{Parser, Subcommand};
-use std::{
-    io,
-    os::unix::process::CommandExt,
-    path::PathBuf,
-    process::{Command, ExitCode, Stdio},
-    time::Duration,
-};
+use std::{path::PathBuf, process::ExitCode};
 
 mod cmd;
 mod error;
@@ -114,26 +108,6 @@ fn get_profiles_dir() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-const TIMEOUT: Duration = Duration::from_secs(5);
-
-#[derive(Clone, Copy)]
-enum Action {
-    Spawn,
-    #[cfg(target_os = "macos")]
-    Focus(libc::pid_t),
-    Handover,
-}
-
-impl std::fmt::Display for Action {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Action::Spawn | Action::Handover => write!(f, "Opening"),
-            #[cfg(target_os = "macos")]
-            Action::Focus(_) => write!(f, "Focusing"),
-        }
-    }
-}
-
 fn run() -> Result<()> {
     let args = Args::parse();
 
@@ -144,90 +118,6 @@ fn run() -> Result<()> {
 
     match args.command {
         Some(Commands::List { json }) => cmd::list::run(&z.profiles_dir, json),
-        None => {
-            let (mut ps, idx) = profiles::load(&z.profiles_dir)?;
-
-            let p = match (&args.profile, idx) {
-                (Some(name), _) => profiles::find(name, ps)?,
-                (None, Some(i)) => ps.swap_remove(i),
-                (None, None) => return Err(Error::NoProfile),
-            };
-
-            let action = match (running::pid(&p.path)?, args.url.is_empty()) {
-                (None, _) => Action::Spawn,
-                #[cfg(target_os = "macos")]
-                (Some(pid), true) => Action::Focus(pid),
-                (Some(_), _) => Action::Handover,
-            };
-
-            let mut cmd = launch::build_argv(&z.cmd, &p, &args.url);
-
-            if args.dry_run {
-                let build_line = |cmd: &Command| {
-                    let words: Vec<_> = std::iter::once(cmd.get_program())
-                        .chain(cmd.get_args())
-                        .map(|s| s.to_string_lossy())
-                        .collect();
-
-                    shlex::try_join(words.iter().map(|w| w.as_ref()))
-                        .unwrap_or_else(|_| words.join(" "))
-                };
-
-                match action {
-                    Action::Spawn => eprintln!("would start: {}", build_line(&cmd)),
-                    #[cfg(target_os = "macos")]
-                    Action::Focus(pid) => eprintln!("would focus {} (pid {pid})", p.name),
-                    Action::Handover => eprintln!("would hand over and wait: {}", build_line(&cmd)),
-                }
-                return Ok(());
-            }
-
-            let cmd = cmd
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .process_group(0);
-
-            let handle_err = |e: std::io::Error| match e.kind() {
-                io::ErrorKind::NotFound => Error::CommandNotFound(z.cmd.program),
-                _ => Error::LaunchFailed(e.to_string()),
-            };
-
-            match action {
-                Action::Spawn => {
-                    if let Err(e) = cmd.stderr(Stdio::null()).spawn() {
-                        return Err(handle_err(e));
-                    }
-                }
-
-                #[cfg(target_os = "macos")]
-                Action::Focus(pid) => {
-                    if !focus::activate(pid) {
-                        return Err(Error::FocusFailed {
-                            profile: p.name.clone(),
-                            pid,
-                        });
-                    }
-                }
-
-                Action::Handover => {
-                    let outcome = launch::handover(cmd, TIMEOUT).map_err(handle_err)?;
-
-                    outcome.map_err(|reason| Error::HandoverFailed {
-                        profile: p.name.clone(),
-                        reason,
-                    })?;
-                }
-            }
-
-            if args.verbose {
-                match args.url.as_slice() {
-                    [] => eprintln!("{action} {}", p.name),
-                    [url] => eprintln!("{action} {url} in {}", p.name),
-                    urls => eprintln!("{action} {} URLs in {}", urls.len(), p.name),
-                }
-            }
-
-            Ok(())
-        }
+        None => cmd::open::run(&z, args.profile, &args.url, args.dry_run, args.verbose),
     }
 }
