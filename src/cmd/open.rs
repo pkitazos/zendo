@@ -35,7 +35,7 @@ impl std::fmt::Display for Action {
     }
 }
 
-fn build_line(cmd: &Command) -> String {
+fn format_cmd(cmd: &Command) -> String {
     let words: Vec<_> = std::iter::once(cmd.get_program())
         .chain(cmd.get_args())
         .map(|s| s.to_string_lossy())
@@ -44,7 +44,7 @@ fn build_line(cmd: &Command) -> String {
     shlex::try_join(words.iter().map(|w| w.as_ref())).unwrap_or_else(|_| words.join(" "))
 }
 
-fn handle_err(e: std::io::Error, cmd: &Command) -> Error {
+fn to_launch_err(e: std::io::Error, cmd: &Command) -> Error {
     match e.kind() {
         io::ErrorKind::NotFound => Error::CommandNotFound(cmd.get_program().to_owned()),
         _ => Error::LaunchFailed(e.to_string()),
@@ -52,27 +52,38 @@ fn handle_err(e: std::io::Error, cmd: &Command) -> Error {
 }
 
 impl Action {
+    fn choose(z: &Install, p: &Profile, urls: &[Url]) -> Result<Self> {
+        let action = match (running::pid(&p.path)?, urls.is_empty()) {
+            (None, _) => Self::Spawn(detached_cmd(z, p, urls)),
+            #[cfg(target_os = "macos")]
+            (Some(pid), true) => Self::Focus(pid),
+            (Some(_), _) => Self::Handover(detached_cmd(z, p, urls)),
+        };
+
+        Ok(action)
+    }
+
     fn dry_run(&self, p: &Profile) {
         match self {
-            Action::Spawn(cmd) => eprintln!("would start: {}", build_line(cmd)),
-            Action::Handover(cmd) => eprintln!("would hand over and wait: {}", build_line(cmd)),
+            Self::Spawn(cmd) => eprintln!("would start: {}", format_cmd(cmd)),
+            Self::Handover(cmd) => eprintln!("would hand over and wait: {}", format_cmd(cmd)),
             #[cfg(target_os = "macos")]
-            Action::Focus(pid) => eprintln!("would focus {} (pid {pid})", p.name),
+            Self::Focus(pid) => eprintln!("would focus {} (pid {pid})", p.name),
         }
     }
 
     fn run(&mut self, p: &Profile) -> Result<()> {
         match self {
-            Action::Spawn(cmd) => {
+            Self::Spawn(cmd) => {
                 cmd.stderr(Stdio::null())
                     .spawn()
-                    .map_err(|e| handle_err(e, cmd))?;
+                    .map_err(|e| to_launch_err(e, cmd))?;
 
                 Ok(())
             }
 
-            Action::Handover(cmd) => {
-                let outcome = launch::handover(cmd, TIMEOUT).map_err(|e| handle_err(e, cmd))?;
+            Self::Handover(cmd) => {
+                let outcome = launch::handover(cmd, TIMEOUT).map_err(|e| to_launch_err(e, cmd))?;
 
                 outcome.map_err(|reason| Error::HandoverFailed {
                     profile: p.name.clone(),
@@ -81,7 +92,7 @@ impl Action {
             }
 
             #[cfg(target_os = "macos")]
-            Action::Focus(pid) => {
+            Self::Focus(pid) => {
                 if !focus::activate(*pid) {
                     return Err(Error::FocusFailed {
                         profile: p.name.clone(),
@@ -95,17 +106,17 @@ impl Action {
     }
 }
 
-fn sort_out_profile(profile_name: Option<String>, z: &Install) -> Result<Profile> {
+fn resolve_profile(z: &Install, name: Option<&str>) -> Result<Profile> {
     let (mut ps, idx) = profiles::load(&z.profiles_dir)?;
 
-    match (profile_name, idx) {
-        (Some(name), _) => profiles::find(&name, ps),
+    match (name, idx) {
+        (Some(name), _) => profiles::find(name, ps),
         (None, Some(i)) => Ok(ps.swap_remove(i)),
         (None, None) => Err(Error::NoProfile),
     }
 }
 
-fn build_cmd(z: &Install, p: &Profile, urls: &[Url]) -> Command {
+fn detached_cmd(z: &Install, p: &Profile, urls: &[Url]) -> Command {
     let mut cmd = launch::build_argv(&z.cmd, p, urls);
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -113,27 +124,16 @@ fn build_cmd(z: &Install, p: &Profile, urls: &[Url]) -> Command {
     cmd
 }
 
-fn classify_action(z: &Install, p: &Profile, urls: &[Url]) -> Result<Action> {
-    let action = match (running::pid(&p.path)?, urls.is_empty()) {
-        (None, _) => Action::Spawn(build_cmd(z, p, urls)),
-        #[cfg(target_os = "macos")]
-        (Some(pid), true) => Action::Focus(pid),
-        (Some(_), _) => Action::Handover(build_cmd(z, p, urls)),
-    };
-
-    Ok(action)
-}
-
 pub fn run(
     z: &Install,
-    profile_name: Option<String>,
+    profile_name: Option<&str>,
     urls: &[Url],
     dry_run: bool,
     verbose: bool,
 ) -> Result<()> {
-    let p = sort_out_profile(profile_name, z)?;
+    let p = resolve_profile(z, profile_name)?;
 
-    let mut action = classify_action(z, &p, urls)?;
+    let mut action = Action::choose(z, &p, urls)?;
 
     if dry_run {
         action.dry_run(&p);

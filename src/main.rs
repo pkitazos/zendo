@@ -118,6 +118,12 @@ fn run() -> Result<()> {
 
     match args.command {
         Some(Commands::List { json }) => cmd::list::run(&z.profiles_dir, json),
-        None => cmd::open::run(&z, args.profile, &args.url, args.dry_run, args.verbose),
+        None => cmd::open::run(
+            &z,
+            args.profile.as_deref(),
+            &args.url,
+            args.dry_run,
+            args.verbose,
+        ),
     }
 }
