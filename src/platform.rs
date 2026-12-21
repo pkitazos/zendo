@@ -85,7 +85,7 @@ fn get_os_specific_install() -> Result<Install> {
 
 #[cfg(target_os = "linux")]
 fn native_check(home: &Path) -> Result<Install> {
-    let cmd_program_str = ["zen", "zen-browser", "zen-bin"]
+    let cmd_program_str = ["zen", "zen-browser"]
         .into_iter()
         .find(|s| which::which(s).is_ok())
         .ok_or(Error::NoInstallFound)?;
