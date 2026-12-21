@@ -1,10 +1,10 @@
-use std::io::IsTerminal;
+use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::profiles::{self, Profile};
 use crate::running;
 
@@ -38,8 +38,13 @@ pub fn run(profiles_dir: &Path, json: bool) -> Result<()> {
         (false, false) => format_plain(&rs),
     };
 
-    println!("{out}");
-    Ok(())
+    let mut stdout = io::stdout().lock();
+    match writeln!(stdout, "{out}").and_then(|()| stdout.flush()) {
+        Ok(()) => Ok(()),
+        // if/when the reader of pipe exits early there is nothing left to do
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        Err(e) => Err(Error::Stdout(e)),
+    }
 }
 
 fn to_rows(ps: Vec<Profile>, default_idx: Option<usize>) -> Result<Vec<Row>> {

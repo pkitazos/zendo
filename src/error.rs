@@ -59,6 +59,9 @@ pub enum Error {
     #[error("{}: {source}", path.display())]
     Io { path: PathBuf, source: io::Error },
 
+    #[error("could not write to stdout: {0}")]
+    Stdout(io::Error),
+
     #[error(transparent)]
     Json(#[from] serde_json::Error),
 }
@@ -68,6 +71,7 @@ impl Error {
         match self {
             Error::MalformedIni(_)
             | Error::Io { .. }
+            | Error::Stdout(_)
             | Error::Json(_)
             | Error::NoDataDir
             | Error::LaunchFailed(_) => 1,

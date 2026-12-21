@@ -63,6 +63,7 @@ impl Action {
         Ok(action)
     }
 
+    #[cfg_attr(not(target_os = "macos"), expect(unused_variables))]
     fn dry_run(&self, p: &Profile) {
         match self {
             Self::Spawn(cmd) => eprintln!("would start: {}", format_cmd(cmd)),
