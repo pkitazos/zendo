@@ -1,11 +1,11 @@
 #!/bin/sh
 # @raycast.schemaVersion 1
 # @raycast.title Zen: Work
-# @raycast.description Open the Work profile, optionally with a URL
+# @raycast.description Open the Work profile, optionally with URLs
 # @raycast.packageName Zen
 # @raycast.mode silent
 # @raycast.icon zen.png
-# @raycast.argument1 { "type": "text", "placeholder": "URL", "optional": true }
+# @raycast.argument1 { "type": "text", "placeholder": "URLs", "optional": true }
 #
 # One Raycast script command for one Zen profile. Put it in a folder you've
 # added under Raycast's Settings > Extensions > Script Commands, once per
@@ -13,12 +13,16 @@
 # automatically, see zen-raycast-sync.zsh.
 #
 # The icon is zen.png in the same folder as this script (Raycast reads icon
-# paths relative to the script). For a different icon per profile, point the
-# raycast.icon line above at another image.
+# paths relative to the script, and needs a PNG or JPEG, not an SVG). For a
+# different icon per profile, point the raycast.icon line above at another
+# image.
 #
-# Raycast passes the URL field even when you leave it empty, and zendo rejects
-# an empty URL, so ${1:+"$1"} passes it on only when there is one.
+# Raycast passes the whole URL field as one argument, even when it's empty.
+# Leaving $1 unquoted splits it on spaces, so you can type several URLs, and an
+# empty field becomes no arguments at all. set -f stops the shell treating
+# ? and * in URLs as filename patterns.
 #
 # Raycast doesn't use your shell's PATH, so call zendo by its absolute path.
 
-exec "$HOME/.cargo/bin/zendo" -p "Work" ${1:+"$1"}
+set -f
+exec "$HOME/.cargo/bin/zendo" -p "Work" $1

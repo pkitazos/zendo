@@ -129,7 +129,7 @@ $ zendo list --json
 
 ## philosophy
 
-This is not a separate app that takes over managing profiles, it's just a small utility that you can hopefully plug into your existing setup. I use Tuna as my Mac launcher and fuzzel as my linux launcher and I have examples for how you would wire `zendo` with those (plus a couple others I could think of) in the [`adapters`](https://github.com/pkitazos/zendo/tree/main/adapters) folder.
+This is not a separate app that takes over managing profiles, it's just a small utility that you can hopefully plug into your existing setup. I use Tuna as my Mac launcher and fuzzel as my linux launcher and there are examples for how you would wire `zendo` with those (plus a couple others I could think of) in [adapters](#adapters).
 
 
 ## adapters
@@ -137,14 +137,14 @@ This is not a separate app that takes over managing profiles, it's just a small 
 The main way you probably should use zendo is by building a small "adapter" script and hooking that into your launcher or your DE config or something. I've made and tested _some_ adapters as examples (you can see them [here](https://github.com/pkitazos/zendo/tree/main/adapters)) but they're just meant to be examples and you can build whatever you want around them.
 
 - fuzzel (Linux): pick a profile, optionally with a URL
-- xdg (Linux): sends links clicked in other apps through the fuzzel picker (see [setting up zen](<README#setting up Zen>))
+- xdg (Linux): sends links clicked in other apps through the fuzzel picker (see [setting up Zen](#setting-up-zen))
 - Tuna (macOS): one entry per profile and a generator that re-writes them for you
-- Raycast (macOS): the same pair. Raycast only passes one URL to zendo though 
-- Spotlight: tbd
+- Raycast (macOS): the same pair, and you can type several URLs separated by spaces
+- Spotlight (macOS): no script to download, just a shortcut (see [here](https://github.com/pkitazos/zendo/tree/main/adapters/spotlight/shortcut.md))
 
-In your adapter scripts you probably ought to call zendo by its full path, because (at least the launchers I tested) don't use the shell's full path.
+In your adapter scripts you probably ought to call zendo by its full path, because launchers (at least the ones I tested) don't use your shell's `PATH` (see [finding Zen](#finding-zen)).
 
-If you use Alfred or sway or something else, you would probably need to write your own adapter. In which case you're mort than welcome to open a PR and share with others who might have a similar setup.
+If you use Alfred or sway or something else, you would probably need to write your own adapter. In which case you're more than welcome to open a PR and share with others who might have a similar setup.
 
 
 ## installation

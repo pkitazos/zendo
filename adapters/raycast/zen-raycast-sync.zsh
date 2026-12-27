@@ -6,7 +6,8 @@
 #
 # DIR defaults to ~/.config/raycast/scripts. Add that folder once under
 # Raycast's Settings > Extensions > Script Commands, and put a zen.png in it
-# for the icon (Raycast reads icon paths relative to the script).
+# for the icon (Raycast reads icon paths relative to the script, and needs a
+# PNG or JPEG, not an SVG).
 #
 # Rerun it after adding, renaming or removing a profile.
 # To rerun it automatically, use a launchd agent with WatchPaths on profiles.ini.
@@ -60,11 +61,12 @@ write_script() {
 $marker
 # @raycast.schemaVersion 1
 # @raycast.title $2
-# @raycast.description Open in Zen, optionally with a URL
+# @raycast.description Open in Zen, optionally with URLs
 # @raycast.packageName Zen
 # @raycast.mode silent
 # @raycast.icon zen.png
-# @raycast.argument1 { "type": "text", "placeholder": "URL", "optional": true }
+# @raycast.argument1 { "type": "text", "placeholder": "URLs", "optional": true }
+set -f
 $3
 EOF
   chmod +x "$file"
@@ -91,9 +93,11 @@ mkdir -p "$scripts_dir" || exit 1
 # two profiles mapping to the same file are caught first.
 typeset -A titles execs
 
-# Raycast passes the URL field even when it's empty, and zendo rejects an
-# empty URL, so ${1:+"$1"} passes it on only when there is one.
-url_arg='${1:+"$1"}'
+# Raycast passes the whole URL field as one argument, even when it's empty.
+# An unquoted $1 splits it on spaces, so you can type several URLs, and an
+# empty field becomes no arguments at all. The generated scripts run set -f
+# first, so ? and * in URLs aren't treated as filename patterns.
+url_arg='$1'
 
 # zendo with no -p opens the default profile.
 titles[zen-default.sh]="Zen"
