@@ -13,7 +13,10 @@
     {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShellNoCC {
-          packages = [ pkgs.mask ];
+          packages = [
+            pkgs.mask
+            pkgs.cargo-dist
+          ];
         };
       });
     };

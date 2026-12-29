@@ -1,9 +1,10 @@
 [package]
 name = "zendo"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
 description = "Open Zen browser profiles, and URLs in a chosen profile, from any launcher"
 repository = "https://github.com/pkitazos/zendo"
+homepage = "https://github.com/pkitazos/zendo"
 readme = "README.md"
 license = "MIT"
 keywords = ["zen", "browser", "profiles", "launcher", "cli"]
@@ -27,3 +28,8 @@ tempfile = "3.27.0"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"
 objc2-app-kit = "0.3.2"
+
+# The profile that 'dist' will build with
+[profile.dist]
+inherits = "release"
+lto = "thin"
