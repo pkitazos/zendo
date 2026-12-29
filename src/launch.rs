@@ -1,5 +1,6 @@
 use std::io::{self, Read};
 use std::process::{ExitStatus, Stdio};
+use std::str::FromStr;
 use std::time::{Duration, Instant};
 use std::{ffi::OsString, process::Command};
 
@@ -13,10 +14,10 @@ pub struct ZenCmd {
     pub args: Vec<OsString>,
 }
 
-impl TryFrom<&str> for ZenCmd {
-    type Error = Error;
+impl FromStr for ZenCmd {
+    type Err = Error;
 
-    fn try_from(s: &str) -> Result<Self, Self::Error> {
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match shlex::split(s).as_deref() {
             Some([]) => Err(Error::InvalidZenCmd("empty command".into())),
             Some([program, args @ ..]) => Ok(ZenCmd {

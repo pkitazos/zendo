@@ -97,7 +97,7 @@ fn get_zen_cmd() -> Result<Option<ZenCmd>> {
         .map(|s| {
             s.to_str()
                 .ok_or_else(|| Error::InvalidZenCmd("not valid UTF-8".into()))
-                .and_then(ZenCmd::try_from)
+                .and_then(str::parse)
         })
         .transpose()
 }
