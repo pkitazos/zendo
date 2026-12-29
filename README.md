@@ -1,69 +1,37 @@
 # Zendo
 
-It's a tiny cli tool for focusing and running zen profiles. There are two main operations you can perform. You can list your existing profiles and see which are running and which is set as your default with `zendo list` and you can open a profile with `zendo --profile`.
+A tiny CLI for opening and switching between [Zen browser](https://zen-browser.app) profiles, made to be plugged into the launcher you already use.
 
-That's basically it, it's very minimal on purpose because I think you should just plug this into your existing launcher or config.
+- open a profile, or switch to it if it's already running (on Linux that opens a new window)
+- send links straight to the profile you want
+- list your profiles and see which are running
 
-The main thing I miss in Zen coming from Arc is the ability to switch between profiles easily within the same window. Directly solving that issue would probably require a much bigger change to upstream Firefox, so that's probably not happening any time soon.
+## installation
 
-In the meantime, I want to try and have my launcher handle opening and switching to the profile of my choice. Opening the profile I wanted was also always so tedious. Maybe there's a better way but I would always end up having to go to `about:profiles` to launch the other profile and running the Zen app would just open in the default profile (or the last opened profile?).
+```sh
+brew install pkitazos/tap/zendo
+# or
+cargo install zendo
+# or
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/pkitazos/zendo/releases/latest/download/zendo-installer.sh | sh
+```
 
-Sometimes the "new" profile picker would open instead but that is also very ugly. There is a project that adds a nicer looking little native app for selecting a profile, not unlike the profile picker some other browsers have like Chrome and Firefox, but that's an added step I don't always want to deal with if I know exactly what profile I want to go into and it also either doesn't get respected or gets bypassed when opening an external link.
-
-What I wanted is a way to also be able to handover a link that I want opened to the right profile and let the in-profile link routing take over from there.
-
-The tool as is currently does almost everything I want on my two machines:
-
-- mac
-- fedora (installed via flathub)
-
-but I also tested this using distrobox with a couple more configurations see [platforms](#platforms)
+It works on macOS and Linux (see [platforms](#platforms)).
 
 ## examples
 
 ```sh
-zendo                               # opens the default profile
-zendo -p work                       # opens the "work" profile
-zendo --dry-run -p work             # shows what would run without running it
-
-# opens the provided url in the "work" profile
-zendo -p work https://github.com
-# also works with multiple urls
-zendo -p work https://github.com https://example.com
-# URLs need a scheme, so github.com wouldn't work
-
-# shows your profiles, the default, and which are running
-zendo list
+zendo                                                 # open the default profile
+zendo -p work                                         # open the "work" profile
+zendo -p work https://github.com                      # open a URL in the "work" profile
+zendo -p work https://github.com https://example.com  # open several URLs
+zendo --dry-run -p work                               # show what would run, without running it
+zendo list                                            # show your profiles, the default, and which are running
 ```
+
+URLs need a scheme, so for example `github.com` on its own won't work.
 
 You can also of course just run `--help` to see more details.
-
-```
-Open Zen browser profiles, and URLs in a chosen profile, from any launcher
-
-Usage: zendo [OPTIONS] [URL]...
-       zendo <COMMAND>
-
-Commands:
-  list  Lists available profiles and marks the default and any that are running
-  help  Print this message or the help of the given subcommand(s)
-
-Arguments:
-  [URL]...  URLs to open (optional)
-
-Options:
-  -p, --profile <NAME>  Profile to open (default: the profile Zen marks as default) [alias: -P]
-      --dry-run         Print the actions and argv that would run, without running them
-  -v, --verbose         Print diagnostics to stderr
-  -h, --help            Print help
-  -V, --version         Print version
-
-Environment variables:
-  ZEN_CMD           Command that launches Zen, e.g. "flatpak run app.zen_browser.zen"
-  ZEN_PROFILES_DIR  Directory containing Zen's profiles.ini
-
-Set both to skip install detection; setting only one is an error.
-```
 
 ## opening a profile
 
@@ -127,10 +95,15 @@ $ zendo list --json
 ]
 ```
 
-## philosophy
+## why
 
-This is not a separate app that takes over managing profiles, it's just a small utility that you can hopefully plug into your existing setup. I use Tuna as my Mac launcher and fuzzel as my linux launcher and there are examples for how you would wire `zendo` with those (plus a couple others I could think of) in [adapters](#adapters).
+The main thing I miss in Zen coming from Arc is the ability to switch between profiles easily within the same window. Directly solving that would probably require a much bigger change to upstream Firefox, so that's probably not happening any time soon.
 
+In the meantime, I want my launcher to open and switch to the profile of my choice. Doing it by hand was always tedious: I'd end up in `about:profiles`, because running the Zen app would just open the default profile (or the last opened one?).
+
+Sometimes the "new" profile picker would open instead, but that's an added step I don't want when I already know which profile I'm after. It also gets bypassed when opening an external link. I wanted to hand a link to the right profile and let Zen's own link routing take over from there.
+
+So zendo is very minimal on purpose. It's not a separate app that takes over managing your profiles, just a tiny lil utility you can plug into your existing setup. I use Tuna as my Mac launcher and fuzzel on Linux, and there are examples for those and a few others in [adapters](#adapters).
 
 ## adapters
 
@@ -139,21 +112,12 @@ The main way you probably should use zendo is by building a small "adapter" scri
 - fuzzel (Linux): pick a profile, optionally with a URL
 - xdg (Linux): sends links clicked in other apps through the fuzzel picker (see [setting up Zen](#setting-up-zen))
 - Tuna (macOS): one entry per profile and a generator that re-writes them for you
-- Raycast (macOS): the same pair, and you can type several URLs separated by spaces
+- Raycast (macOS): also one entry per profile and a generator, and you can type several URLs separated by spaces
 - Spotlight (macOS): no script to download, just a shortcut (see [here](https://github.com/pkitazos/zendo/tree/main/adapters/spotlight/shortcut.md))
 
-In your adapter scripts you probably ought to call zendo by its full path, because launchers (at least the ones I tested) don't use your shell's `PATH` (see [finding Zen](#finding-zen)).
+In your adapter scripts you probably ought to call zendo by its full path, because launchers (at least the ones I tested) don't use your shell's `PATH`. Run `which zendo` to find it: it's usually `~/.cargo/bin/zendo` if you used cargo or the install script, and `/opt/homebrew/bin/zendo` if you used Homebrew.
 
 If you use Alfred or sway or something else, you would probably need to write your own adapter. In which case you're more than welcome to open a PR and share with others who might have a similar setup.
-
-
-## installation
-
-```sh
-cargo install zendo
-# or
-brew install pkitazos/tap/zendo
-```
 
 ## platforms
 
@@ -187,10 +151,10 @@ You always have to set both together.
 
 Putting those `export`s in your `.zshrc` or `.bashrc` only helps when you run zendo from a terminal. Launchers, keyboard shortcuts and `.desktop` files don't read your shell config, so zendo never sees the variables and can't find Zen.
 
-For a one-off command, like a GNOME custom shortcut or a launcher entry, you can put the variables in front with `env`:
+For a one-off command, like a GNOME custom shortcut or a launcher entry, you can put the variables in front with `env`. These don't go through a shell, so `$HOME` and `~` won't work and you need to write out the full paths:
 
 ```sh
-env ZEN_CMD="$HOME/Applications/zen.AppImage" ZEN_PROFILES_DIR="$HOME/.config/zen" zendo -p work
+env ZEN_CMD=/home/you/Applications/zen.AppImage ZEN_PROFILES_DIR=/home/you/.config/zen /home/you/.cargo/bin/zendo -p work
 ```
 
 If you need it in more than one place, a small wrapper script is probably the best:
@@ -203,7 +167,7 @@ export ZEN_PROFILES_DIR="$HOME/.config/zen"
 exec "$HOME/.cargo/bin/zendo" -p work "$@"
 ```
 
-`"$@"` passes along any URLs the launcher hands over. Use the full path to zendo here, because launchers often don't have the full `PATH` that your shell does.
+`"$@"` passes along any URLs the launcher hands over. Use the full path to zendo here too (yours might be different, check with `which zendo`), because launchers often don't have the full `PATH` that your shell does.
 
 ## setting up Zen
 
@@ -227,7 +191,7 @@ I don't use or have a windows machine, so no support for windows I'm afraid.
 
 ## name
 
-Read as "Zendō" or "Zen, do" I like both.
+Read it as "Zendō" or "Zen, do". I like both.
 
 ## license
 
