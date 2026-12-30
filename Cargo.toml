@@ -1,6 +1,6 @@
 [package]
 name = "zendo"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Open Zen browser profiles, and URLs in a chosen profile, from any launcher"
 repository = "https://github.com/pkitazos/zendo"
