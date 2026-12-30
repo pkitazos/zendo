@@ -10,15 +10,17 @@ pub struct Profile {
     pub path: PathBuf,
 }
 
-pub fn find(name: &str, mut profiles: Vec<Profile>) -> Result<Profile> {
-    match profiles
+pub fn find(name: &str, mut ps: Vec<Profile>) -> Result<Profile> {
+    let idx = ps
         .iter()
-        .position(|p| p.name.eq_ignore_ascii_case(name))
-    {
-        Some(idx) => Ok(profiles.swap_remove(idx)),
+        .position(|p| p.name == name)
+        .or_else(|| ps.iter().position(|p| p.name.eq_ignore_ascii_case(name)));
+
+    match idx {
+        Some(idx) => Ok(ps.swap_remove(idx)),
         None => Err(Error::UnknownProfile {
             name: name.to_string(),
-            available: profiles.into_iter().map(|p| p.name).collect(),
+            available: ps.into_iter().map(|p| p.name).collect(),
         }),
     }
 }
@@ -520,6 +522,27 @@ Path=C:\Users\me\P2
 
         assert_eq!(find("p1", profiles.clone()).unwrap().name, "P1");
         assert_eq!(find("P1", profiles).unwrap().name, "P1");
+    }
+
+    // exact name match wins over case-insensitive
+    #[test]
+    fn find_prefers_exact_match() {
+        let ini = "\
+[Profile0]
+Name=Work
+IsRelative=1
+Path=Profiles/abcd1234.Work
+
+[Profile1]
+Name=work
+IsRelative=1
+Path=Profiles/wxyz5678.work
+";
+        let (profiles, _) = parse_ok(ini);
+
+        assert_eq!(find("Work", profiles.clone()).unwrap().name, "Work");
+        assert_eq!(find("work", profiles.clone()).unwrap().name, "work");
+        assert_eq!(find("WORK", profiles).unwrap().name, "Work");
     }
 
     // unknown name -> Error::UnknownProfile listing all available names
