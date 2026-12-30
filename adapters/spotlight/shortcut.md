@@ -6,5 +6,6 @@
    ```sh
    "$HOME/.cargo/bin/zendo" -p "Work"
    ```
+   Use the path `which zendo` prints if yours is different (e.g. homebrew: `/opt/homebrew/bin/zendo`).
 
 3. Search for the shortcut's name in Spotlight. It opens the profile, or brings it to the front if it's already running. Passing URLs this way isn't supported for now.

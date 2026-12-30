@@ -11,7 +11,7 @@
 [Desktop Entry]
 Type=Application
 Name=Zen (pick profile)
-Exec=/home/USER/.local/bin/zen-pick --url %u
+Exec=/home/USER/.local/bin/zen-pick.sh --url %u
 MimeType=x-scheme-handler/http;x-scheme-handler/https;
 NoDisplay=true
 Terminal=false

@@ -23,6 +23,7 @@
 # ? and * in URLs as filename patterns.
 #
 # Raycast doesn't use your shell's PATH, so call zendo by its absolute path.
+# Run `which zendo` to find yours (e.g. homebrew: /opt/homebrew/bin/zendo).
 
 set -f
 exec "$HOME/.cargo/bin/zendo" -p "Work" $1

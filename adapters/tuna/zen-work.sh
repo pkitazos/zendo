@@ -12,5 +12,6 @@
 # line above at an image instead, for example file:~/Pictures/zen-work.png.
 #
 # Tuna may not inherit your PATH, so call zendo by its absolute path.
+# Run `which zendo` to find yours (e.g. homebrew: /opt/homebrew/bin/zendo).
 
 exec "$HOME/.cargo/bin/zendo" -p "Work" "$@"
